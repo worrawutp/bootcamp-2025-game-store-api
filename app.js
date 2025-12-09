@@ -5,7 +5,7 @@ const port = 3000;
 // Middlewares
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   return next()
 })
@@ -74,6 +74,34 @@ app.delete('/games/:id', (req, res) => {
   })
 })
 
+app.patch('/games/:id', (req, res) => {
+  const db = connectDb()
+  let gameInfo = req.body
+  let gameId = req.params.id
+
+  db.get("SELECT * FROM games WHERE id=?", [gameId], (err, row) => {
+    if (err) {
+      res.status(422).send({error: `Something wrong during update game!`})
+    }
+
+    if (row != undefined) {
+      const sql = `UPDATE games
+SET title = '${gameInfo.title}', category = '${gameInfo.category}', base_price = ${gameInfo.base_price}, discount_percent = ${gameInfo.discount_percent}, first_run = '${gameInfo.first_run}'
+WHERE id = ?
+RETURNING *;
+`
+      db.run(sql, [gameId], function(err) {
+        if (err) {
+          return console.error(err.message);
+        }
+        res.send({id: gameId, ...gameInfo})
+      })
+    } else {
+      res.status(404).send({error: `Game is not found!`})
+    }
+  })
+})
+
 
 // Helper functions
 function connectDb() {
@@ -116,6 +144,10 @@ function seedData() {
   })
 
   db.close();
+}
+
+function isGameAlreadyExist(gameInput) {
+  return false
 }
 
 app.listen(port, () => {
